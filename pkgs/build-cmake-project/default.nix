@@ -75,6 +75,7 @@
   # which the package overlay passes.
   purifier,
   composerPurifierSource ? null,
+  haxelibPurifierSource ? null,
 }:
 {
   src,
@@ -122,6 +123,8 @@
   thriftRubyPackage ? null,
   thriftDartPackage ? null,
   thriftOCamlPackage ? null,
+  thriftHaxePackage ? null,
+  thriftHaxeRuntimeBuilder ? null,
   thriftRubyDependencies ? [ ],
   thriftPhpPackage ? null,
   thriftPhpRuntime ? null,
@@ -232,6 +235,10 @@ else
       }
       // lib.optionalAttrs (thriftPhpRuntime != null) { applicationPhp = thriftPhpRuntime; }
     );
+    thriftHaxe = callPackage ../thrift-haxe-products { inherit purifier haxelibPurifierSource; } {
+      resources = resourceViews.resources;
+      inherit thriftHaxePackage thriftHaxeRuntimeBuilder;
+    };
     flatbuffersPython = callPackage ../flatbuffers-python-products { inherit purifier; } {
       resources = resourceViews.resources;
       inherit flatbuffersPythonPackage;
@@ -342,6 +349,7 @@ else
       // lib.optionalAttrs (thriftRubyPackage != null) thriftRuby.projections
       // lib.optionalAttrs (thriftDartPackage != null) thriftDart.projections
       // lib.optionalAttrs (thriftOCamlPackage != null) thriftOCaml.projections
+      // lib.optionalAttrs (thriftHaxePackage != null) thriftHaxe.projections
       // lib.optionalAttrs (thriftErlangPackage != null) thriftErlang.projections
       // lib.optionalAttrs (thriftPhpPackage != null) thriftPhp.projections
       // lib.optionalAttrs (flatbuffersPythonPackage != null) flatbuffersPython.projections
@@ -402,6 +410,8 @@ else
         "thriftRubyPackage"
         "thriftDartPackage"
         "thriftOCamlPackage"
+        "thriftHaxePackage"
+        "thriftHaxeRuntimeBuilder"
         "thriftRubyDependencies"
         "thriftPhpPackage"
         "thriftPhpRuntime"
@@ -536,6 +546,10 @@ else
     || (resourceRoots != { } && pname != "thrift-php-bindings")
     || throw "cmake-purifier: thriftPhpPackage requires captured resources and a distinct project name";
   assert
+    thriftHaxePackage == null
+    || (resourceRoots != { } && pname != "thrift-haxe-bindings")
+    || throw "cmake-purifier: thriftHaxePackage requires captured resources and a distinct project name";
+  assert
     flatbuffersPythonPackage == null
     || (resourceRoots != { } && pname != "flatbuffers-python-bindings" && thriftPythonPackage == null)
     || throw "cmake-purifier: flatbuffersPythonPackage requires resourceRoots, a distinct project name, and its own Python projection";
@@ -584,6 +598,7 @@ else
     // lib.optionalAttrs (thriftRubyPackage != null) { thrift-ruby-bindings = thriftRuby; }
     // lib.optionalAttrs (thriftDartPackage != null) { thrift-dart-bindings = thriftDart; }
     // lib.optionalAttrs (thriftOCamlPackage != null) { thrift-ocaml-bindings = thriftOCaml; }
+    // lib.optionalAttrs (thriftHaxePackage != null) { thrift-haxe-bindings = thriftHaxe; }
     // lib.optionalAttrs (thriftErlangPackage != null) { thrift-erlang-bindings = thriftErlang; }
     // lib.optionalAttrs (thriftPhpPackage != null) { thrift-php-bindings = thriftPhp; }
     // lib.optionalAttrs (flatbuffersPythonPackage != null) {

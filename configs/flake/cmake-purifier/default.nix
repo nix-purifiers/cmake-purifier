@@ -86,6 +86,7 @@
               inherit pkgs;
               pubProjectorSource = inputs.pub-projector;
               composerPurifierSource = inputs.composer-purifier;
+              haxelibPurifierSource = inputs.haxelib-purifier;
               goProjector = inputs.go-projector.packages.${system}.default;
               gradleProjector =
                 args:
