@@ -75,6 +75,7 @@
   # which the package overlay passes.
   purifier,
   composerPurifierSource ? null,
+  cartonPurifierSource ? null,
 }:
 {
   src,
@@ -237,6 +238,7 @@ else
     thriftPerl =
       callPackage ../thrift-perl-products
         {
+          inherit purifier cartonPurifierSource;
           perl =
             if thriftPerlRuntime != null then
               thriftPerlRuntime
@@ -363,6 +365,7 @@ else
       // lib.optionalAttrs (thriftRubyPackage != null) thriftRuby.projections
       // lib.optionalAttrs (thriftDartPackage != null) thriftDart.projections
       // lib.optionalAttrs (thriftOCamlPackage != null) thriftOCaml.projections
+      // lib.optionalAttrs (thriftPerlPackage != null) thriftPerl.projections
       // lib.optionalAttrs (thriftErlangPackage != null) thriftErlang.projections
       // lib.optionalAttrs (thriftPhpPackage != null) thriftPhp.projections
       // lib.optionalAttrs (flatbuffersPythonPackage != null) flatbuffersPython.projections

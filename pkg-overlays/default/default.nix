@@ -57,6 +57,7 @@
       buildCMakeProject = self.callPackage ../../pkgs/build-cmake-project/default.nix {
         inherit (closure-lib) purifier;
         composerPurifierSource = closure-inputs.composer-purifier;
+        cartonPurifierSource = closure-inputs.carton-purifier;
       };
       replayHook = self.callPackage ../../pkgs/replay-hook {
         inherit (closure-lib) purifier;
