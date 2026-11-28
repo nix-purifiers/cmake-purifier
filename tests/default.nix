@@ -36,6 +36,12 @@ let
     (buildCMakeProject {
       src = ./fixtures/pip-configure;
       nativeBuildInputs = [ pkgs.python3 ];
+      preConfigure = lib.optionalString pkgs.stdenv.buildPlatform.isDarwin ''
+        # Use the replay CA in both pip and its isolated dependency installer.
+        # The Darwin sandbox cannot access the system certificate store.
+        export PIP_USE_DEPRECATED=legacy-certs
+        export PIP_CERT="$MITM_CACHE_CA"
+      '';
     }).packages.purifier-pip-configure;
 
   # The fixture builds the way a consumer's package does: through the
