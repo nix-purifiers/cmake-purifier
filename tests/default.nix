@@ -35,12 +35,23 @@ let
   pipConfigure =
     (buildCMakeProject {
       src = ./fixtures/pip-configure;
-      nativeBuildInputs = [ pkgs.python3 ];
-      preConfigure = lib.optionalString pkgs.stdenv.buildPlatform.isDarwin ''
-        # Use the replay CA in both pip and its isolated dependency installer.
-        # The Darwin sandbox cannot access the system certificate store.
-        export PIP_USE_DEPRECATED=legacy-certs
-        export PIP_CERT="$MITM_CACHE_CA"
+      nativeBuildInputs = [
+        # Python 3.13 enabled strict X.509 validation by default. The replay
+        # proxy's generated leaf certificates lack Authority Key Identifier.
+        (if pkgs.stdenv.buildPlatform.isDarwin then pkgs.python312 else pkgs.python3)
+      ];
+      postPatch = lib.optionalString pkgs.stdenv.buildPlatform.isDarwin ''
+        # Run after mitm-cache creates its CA. The Darwin sandbox cannot
+        # access the system certificate store used by pip's truststore.
+        configurePipReplayCA() {
+          if [ ! -s "$MITM_CACHE_CA" ]; then
+            echo "pip-configure: missing mitm-cache replay CA" >&2
+            return 1
+          fi
+          export PIP_USE_DEPRECATED=legacy-certs
+          export PIP_CERT="$MITM_CACHE_CA"
+        }
+        preConfigureHooks+=(configurePipReplayCA)
       '';
     }).packages.purifier-pip-configure;
 
