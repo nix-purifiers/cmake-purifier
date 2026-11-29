@@ -118,6 +118,7 @@ pkgs.runCommand "flatbuffers-typescript-native-consumers"
       };
       passAsFile = [ "spec" ];
     }
+    // import ./chromium-environment.nix { inherit pkgs; }
     // pkgs.lib.optionalAttrs pkgs.stdenv.buildPlatform.isDarwin {
       __darwinAllowLocalNetworking = true;
       # Java's dual-stack sockets keep Gradle from connecting to its daemon
