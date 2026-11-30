@@ -89,7 +89,9 @@ def git_clones(entries):
     """The git clones of a git record, by directory: {url, ref,
     submodules}. ExternalProject and FetchContent clone with `git clone
     <options> <url> <dir>`, check out with `git checkout <ref>` in <dir>,
-    and initialize submodules with `git submodule update`."""
+    and initialize submodules with `git submodule update`. A clone with
+    `--branch <ref>` that no checkout follows, which a project makes with
+    execute_process(), locks that ref."""
     clones = {}
     for entry in entries:
         cwd, args, _ = command(entry, {"-C", "-c"})
@@ -97,7 +99,13 @@ def git_clones(entries):
             continue
         if args[0] == "clone" and len(args) >= 3:
             directory = os.path.normpath(os.path.join(cwd, args[-1]))
-            clones[directory] = {"url": args[-2], "ref": None, "submodules": False}
+            branch = None
+            for i, arg in enumerate(args[1:-2], start=1):
+                if arg in ("-b", "--branch"):
+                    branch = args[i + 1]
+                elif arg.startswith("--branch="):
+                    branch = arg.removeprefix("--branch=")
+            clones[directory] = {"url": args[-2], "ref": branch, "submodules": False}
         elif cwd in clones and args[0] == "checkout":
             refs = [a for a in args[1:] if not a.startswith("-")]
             if refs:

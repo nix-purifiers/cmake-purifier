@@ -65,6 +65,22 @@ check("git clones", git, {
     "/b/ep/s": {"url": "git@example.com:o/s.git", "ref": "main", "submodules": False},
 })
 
+# A clone of a branch from a project's execute_process(), which checks
+# out by itself, and a clone with --branch that a checkout follows.
+git = records.git_clones([
+    {"cwd": "/b/build", "args": ["clone", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", "develop",
+                                 "https://example.com/big.git", "/b/build/external/big"]},
+    {"cwd": "/b/build/external/big", "args": ["sparse-checkout", "set", "projects/schema"]},
+    {"cwd": "/b", "args": ["clone", "--branch=v2", "https://example.com/t.git", "t"]},
+    {"cwd": "/b", "args": ["clone", "-b", "main", "https://example.com/u.git", "u"]},
+    {"cwd": "/b/u", "args": ["checkout", "v3"]},
+])
+check("git clones of a branch", git, {
+    "/b/build/external/big": {"url": "https://example.com/big.git", "ref": "develop", "submodules": False},
+    "/b/t": {"url": "https://example.com/t.git", "ref": "v2", "submodules": False},
+    "/b/u": {"url": "https://example.com/u.git", "ref": "v3", "submodules": False},
+})
+
 # ExternalProject's hg clone and update.
 hg = records.hg_clones([
     {"cwd": "/b/src", "args": ["clone", "-U", "file:///repo/hg", "hglib"]},

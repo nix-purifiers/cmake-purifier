@@ -50,6 +50,12 @@ the sandbox are CI jobs of the same name.
      a lockfile and the lockfile kept outside it.
    - `lock-urls` and `lock-records` check the URL rules and the reading of
      the records of the lock run (`lock/urls.py`, `lock/records.py`).
+   - `sparse-checkout` (`tests/sparse-checkout.sh`) runs the same git
+     commands with real git and with the git shim of a build from the
+     lockfile, and checks that both leave the same files: clones that
+     check out by themselves, with `--branch`, `--sparse` and
+     `--no-checkout`, and each `git sparse-checkout` subcommand in cone
+     mode.
    - `real-world-cpr` builds libcpr/cpr 1.15.1 from its pinned source and
      the lockfile in `tests/real-world/cpr`, and runs its test suites.
      `real-world-cpr-src` and `real-world-cpr-shell` are the source and
@@ -80,9 +86,10 @@ the sandbox are CI jobs of the same name.
    the lock run must reproduce the committed lockfiles byte for byte.
    **conformance-rebuild** is the CI job that builds fixtures again with
    `nix build --rebuild`. **conformance-update** (`tests/update.sh`)
-   locks a project that follows two local git branches, one of them
-   shallow, moves both branches, and checks that `lock` keeps the locked
-   commits, `update <name>` moves one, and `update` moves both.
+   locks a project that follows three local git branches, one of them
+   shallow and one a sparse `git clone --branch` of its configure, moves
+   the branches, and checks that `lock` keeps the locked commits,
+   `update <name>` moves one, and `update` moves all three.
 
 CI (`.github/workflows/check.yml`) runs every layer on x86_64-linux and
 on GitHub's aarch64-linux runner.

@@ -408,6 +408,13 @@ in
     touch $out
   '';
 
+  # The git shim's clones that check out by themselves and its sparse
+  # checkouts leave the files that real git leaves.
+  sparse-checkout = pkgs.runCommand "sparse-checkout" { nativeBuildInputs = [ pkgs.git ]; } ''
+    bash ${./sparse-checkout.sh} ${../pkgs/build-cmake-project}
+    touch $out
+  '';
+
   # The pip-configure fixture, built from its lockfile: the configure's pip
   # install finds the page and the wheel that the lock run's PyPI handler
   # locked, and installs demo, whose VALUE the configure writes out.

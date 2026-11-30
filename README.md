@@ -283,10 +283,11 @@ These are refused or unsupported:
 - **Version-control commands other than the checkout steps, on a locked
   checkout.** A locked checkout holds the files of its revision and no
   history, which keeps its hash reproducible. The shims answer the
-  commands of a checkout and of its update steps, `git rev-parse`, and
-  `git describe`. Any other command on a locked checkout, such as
-  `git log` in a dependency's CMakeLists.txt, fails with a message that
-  names it.
+  commands of a checkout and of its update steps, `git rev-parse`,
+  `git describe`, and `git sparse-checkout` with the directories of
+  cone mode. Any other command on a locked checkout, such as `git log`
+  in a dependency's CMakeLists.txt, or `git sparse-checkout --no-cone`,
+  fails with a message that names it.
 
 ## Examples
 

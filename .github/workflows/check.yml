@@ -13,7 +13,7 @@
 #   which fails when the second build differs from the first.
 # - `conformance-offline` prefetches the fixtures and runs their everyday
 #   loop in a network namespace without a network (tests/offline.sh).
-# - `conformance-update` locks a project that follows two git branches,
+# - `conformance-update` locks a project that follows three git branches,
 #   moves the branches, and checks that `lock` keeps the locked commits
 #   and `update` moves them (tests/update.sh).
 # - `commands` runs tests/negative.sh: the errors of the command, a

@@ -16,7 +16,8 @@ pins of what it updates.
 A git pin applies after a clone or a fetch of the repository: the
 remote-tracking branch of the ref, and a local branch of that name,
 point at the locked commit, which a shallow clone fetches when it lacks
-it. The other tools get the locked revision added to their checkout and
+it, and a clone that checked out the branch checks out the locked commit.
+The other tools get the locked revision added to their checkout and
 update commands.
 """
 
@@ -64,7 +65,9 @@ if tool == "git":
     if status != 0 or not command or command[0] not in ("clone", "fetch", "pull"):
         sys.exit(status)
     directory = cwd
+    checked_out = False
     if command[0] == "clone":
+        checked_out = not any(a in ("-n", "--no-checkout", "--bare", "--mirror") for a in command[1:])
         positional = []
         i = 1
         while i < len(command):
@@ -98,6 +101,12 @@ if tool == "git":
             run(*git, "update-ref", f"refs/remotes/{remote}/{ref}", rev)
             if run(*git, "rev-parse", "--verify", "--quiet", f"refs/heads/{ref}").returncode == 0:
                 run(*git, "update-ref", f"refs/heads/{ref}", rev)
+                # A clone that checked out the branch, such as `git clone
+                # --branch <ref>`, gets the files of the locked commit.
+                if checked_out and run(*git, "symbolic-ref", "-q", "HEAD").stdout.strip() == f"refs/heads/{ref}":
+                    reset = run(*git, "reset", "--hard", "--quiet", rev)
+                    if reset.returncode != 0:
+                        sys.exit(f"cmake-purifier: could not check out the locked commit {rev} of {ref} from {url}:\n{reset.stderr}")
     sys.exit(0)
 
 if tool == "hg":
