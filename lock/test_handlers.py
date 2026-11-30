@@ -54,6 +54,19 @@ check("entry paths", sorted(e["path"] for e in entries), ["https/files.test/demo
 check("a later handler sees only what is unclaimed", [e["contents"] for e in entries if e["path"] == "seen"], ['["https://other.test/a.tar.gz"]'])
 check("no handlers", handlers.apply_handlers([page], []), ([page], []))
 
+directories = handler(
+    "directories",
+    """
+import os
+names = ["CMAKE_PURIFIER_SOURCE_DIR", "CMAKE_PURIFIER_BUILD_DIR"]
+json.dump({"claimed": [], "entries": [{"path": "dirs", "contents": json.dumps([os.environ[n] for n in names])}]}, sys.stdout)
+""",
+)
+_, entries = handlers.apply_handlers(
+    [page], [directories], {"CMAKE_PURIFIER_SOURCE_DIR": "/source", "CMAKE_PURIFIER_BUILD_DIR": "/build"}
+)
+check("a handler sees the source and build directories", [e["contents"] for e in entries], ['["/source", "/build"]'])
+
 
 def raises(name, programs):
     try:

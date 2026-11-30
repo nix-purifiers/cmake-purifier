@@ -43,7 +43,10 @@
 # index, which change whenever a project publishes a file, and returns
 # the download entries that replace them; the lockfile holds those entries
 # with the rest, and a build from the lockfile replays them without the
-# handler. A project sets the handlers with
+# handler. A handler runs with CMAKE_PURIFIER_SOURCE_DIR and
+# CMAKE_PURIFIER_BUILD_DIR in its environment, as the pre-configure
+# command does, so that it can read files of the build, such as the
+# Cargo.lock of a cargo build. A project sets the handlers with
 # `cmake-purifier.overrideScope (_: _: { httpHandlers = [ ... ]; })`.
 #
 # `lock` keeps what the lockfile already resolved: a checkout whose ref
@@ -393,7 +396,7 @@ else
         jq -n '$ARGS.positional' --args -- ${lib.escapeShellArgs (map lib.getExe httpHandlers)} > "$work/handlers.json"
         "$python" -I "$lockdir/assemble.py" "$work" "$lockVersion" "$lockfile" "$nixpkgs" \
           "$nixlib" "$purifierlib" "$realGit" "$realHg" "$realSvn" "$prefetchGit" \
-          "$definition" "$work/pins.json"
+          "$definition" "$work/pins.json" "$source"
         echo "cmake-purifier: locked in $((SECONDS - started)) seconds" >&2
       }
 

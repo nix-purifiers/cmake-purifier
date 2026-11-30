@@ -4,11 +4,14 @@
 #
 #   python3 -I assemble.py <work dir> <lock version> <lockfile> <nixpkgs>
 #     <nix lib dir> <purifier> <git> <hg> <svn> <nix-prefetch-git> <definition hash>
+#     <pins file> <source dir>
 #
 # <nix lib dir> is the builder's runtime source tree, with its sibling CLI prefetch expression,
 # and <purifier> the source of the shared library it fetches with.
 # <definition hash> is the hash of the build definition, which
-# pkgs/build-cmake-project/definition-hash.sh computes.
+# pkgs/build-cmake-project/definition-hash.sh computes. <pins file> holds
+# the pins of lock/pin.py. <source dir> is the project's source directory,
+# which the HTTP handlers get in CMAKE_PURIFIER_SOURCE_DIR.
 #
 # <work dir> is the lock run's scratch directory, which holds:
 #
@@ -67,6 +70,7 @@ from urls import https_of, index_page, url_path
     prefetch,
     definition_hash,
     pins_file,
+    source_dir,
 ) = sys.argv[1:]
 with open(pins_file) as f:
     pins = json.load(f)
@@ -107,7 +111,11 @@ if os.path.exists(os.path.join(work, "handlers.json")):
         handler_programs = json.load(f)
 
 try:
-    responses, handled = handlers.apply_handlers(read_lines("http.jsonl"), handler_programs)
+    responses, handled = handlers.apply_handlers(
+        read_lines("http.jsonl"),
+        handler_programs,
+        {"CMAKE_PURIFIER_SOURCE_DIR": source_dir, "CMAKE_PURIFIER_BUILD_DIR": build_dir},
+    )
 except handlers.HandlerError as error:
     fail(str(error))
 inline = [entry for entry in handled if "contents" in entry]
