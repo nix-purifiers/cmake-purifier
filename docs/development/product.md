@@ -59,7 +59,10 @@ the time of the lock run as its date. A `GIT_SUBMODULES` list locks the
 repository with all of its submodules, and a build from the lockfile
 empties the submodules the list leaves out. A redirect counts as the
 file it leads to, and its target is left out, since such targets are
-often signed URLs that expire. The install's manifest gives the installed
+often signed URLs that expire. When an HTTP handler claims the target
+and the redirect itself is unclaimed, the lock records the handler's
+file a second time, under the URL the build asked for, with the
+target as its mirror. The install's manifest gives the installed
 files, and CMake's File API gives the target each one belongs to.
 
 The lock run configures with `CMAKE_BUILD_TYPE=Release` and

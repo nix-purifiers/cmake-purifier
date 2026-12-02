@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, sys.argv[1])
 import handlers
+import records
 
 scratch = sys.argv[2]
 failures = []
@@ -66,6 +67,48 @@ _, entries = handlers.apply_handlers(
     [page], [directories], {"CMAKE_PURIFIER_SOURCE_DIR": "/source", "CMAKE_PURIFIER_BUILD_DIR": "/build"}
 )
 check("a handler sees the source and build directories", [e["contents"] for e in entries], ['["/source", "/build"]'])
+
+
+# A handler of a package index that claims every fetched file whose name
+# looks like a package, as pip-purifier's does, claims the target of a
+# redirect it did not claim, a GNU mirror's tarball. The lock records the
+# file under the URL the build asked for, with the handler's URL as its
+# mirror, as assemble.py does.
+packages = handler(
+    "packages",
+    """
+gets = [r for r in records if r["status"] == 200 and r["url"].endswith(".tar.gz")]
+claimed = [r["url"] for r in gets]
+entries = [{"path": "https/" + r["url"].split("://", 1)[1], "url": r["url"], "mirrors": [], "hash": r["hash"]} for r in gets]
+json.dump({"claimed": claimed, "entries": entries}, sys.stdout)
+""",
+)
+requested = "https://ftpmirror.gnu.test/gnu/binutils/binutils-2.46.0.tar.gz"
+target = "https://mirrors.kernel.test/gnu/binutils/binutils-2.46.0.tar.gz"
+left, entries = handlers.apply_handlers(
+    [
+        {"method": "GET", "url": requested, "status": 302, "location": target},
+        {"method": "GET", "url": target, "status": 200, "hash": "sha256-binutils"},
+    ],
+    [packages],
+)
+handled_files = {e["url"]: e for e in entries if "url" in e}
+files = records.file_artifacts(left, handled_files)
+files.update(handled_files)
+check("a claimed redirect target", files, {
+    requested: {
+        "path": "https/ftpmirror.gnu.test/gnu/binutils/binutils-2.46.0.tar.gz",
+        "url": requested,
+        "mirrors": [target],
+        "hash": "sha256-binutils",
+    },
+    target: {
+        "path": "https/mirrors.kernel.test/gnu/binutils/binutils-2.46.0.tar.gz",
+        "url": target,
+        "mirrors": [],
+        "hash": "sha256-binutils",
+    },
+})
 
 
 def raises(name, programs):

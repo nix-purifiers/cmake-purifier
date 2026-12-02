@@ -17,13 +17,21 @@ class RecordError(Exception):
     pass
 
 
-def file_artifacts(responses):
+def file_artifacts(responses, handled=None):
     """The file artifacts of an HTTP record, by URL.
 
     Every successful GET becomes an artifact under the URL the build asked
     for, with the hash of the file a redirect leads to. A URL that is only
     the target of a redirect is left out, since such targets are often
-    signed URLs that expire."""
+    signed URLs that expire.
+
+    `handled` maps the URL of each file entry of the HTTP handlers to that
+    entry. A handler may claim the target of a redirect that it did not
+    claim, as a handler of a package index claims a file that its name
+    makes look like a package. The redirect then leads to the handler's
+    file: it becomes an artifact under the URL the build asked for, with
+    the hash of the handler's entry and the handler's URL as its mirror."""
+    handled = handled or {}
     by_url = {}
     targets = set()
     for entry in responses:
@@ -33,13 +41,18 @@ def file_artifacts(responses):
         if "location" in entry:
             targets.add(urllib.parse.urljoin(entry["url"], entry["location"]))
 
-    def final_hash(url):
+    def final_file(url):
+        """The hash of the file a URL leads to, and its mirrors."""
         seen = set()
-        while url in by_url and url not in seen:
+        while url not in seen:
             seen.add(url)
+            if url not in by_url:
+                if url in handled and len(seen) > 1:
+                    return handled[url]["hash"], [url]
+                return None
             entry = by_url[url]
             if "hash" in entry:
-                return entry["hash"]
+                return entry["hash"], []
             if "location" not in entry:
                 return None
             url = urllib.parse.urljoin(url, entry["location"])
@@ -50,16 +63,17 @@ def file_artifacts(responses):
     for url in by_url:
         if url in targets:
             continue
-        file_hash = final_hash(url)
-        if file_hash is None:
+        found = final_file(url)
+        if found is None:
             continue
+        file_hash, mirrors = found
         path = url_path(url)
         if path in paths and paths[path] != url:
             raise RecordError(
                 f"{paths[path]} and {url} differ only in their query, which the replay cannot tell apart"
             )
         paths[path] = url
-        files[url] = {"path": path, "url": url, "mirrors": [], "hash": file_hash}
+        files[url] = {"path": path, "url": url, "mirrors": mirrors, "hash": file_hash}
     return files
 
 

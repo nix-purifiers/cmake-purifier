@@ -27,7 +27,10 @@
 #
 # The handlers see the HTTP record first. The responses they claim become
 # their entries instead: their files are artifacts like the others, and
-# their inline entries are artifacts as they wrote them.
+# their inline entries are artifacts as they wrote them. A redirect that
+# no handler claimed, to a file that a handler claimed, is also an
+# artifact under the URL the build asked for, with the handler's URL as
+# its mirror.
 #
 # records.py reads the records. This script adds what needs the checkouts
 # or the network: every git checkout is hashed with nix-prefetch-git, and
@@ -121,8 +124,9 @@ except handlers.HandlerError as error:
 inline = [entry for entry in handled if "contents" in entry]
 
 try:
-    files = records.file_artifacts(responses)
-    files.update((entry["url"], entry) for entry in handled if "url" in entry)
+    handled_files = {entry["url"]: entry for entry in handled if "url" in entry}
+    files = records.file_artifacts(responses, handled_files)
+    files.update(handled_files)
     git_clones = records.git_clones(read_lines("git.jsonl"))
     hg_clones = records.hg_clones(read_lines("hg.jsonl"))
     svn_checkouts = records.svn_checkouts(read_lines("svn.jsonl"))

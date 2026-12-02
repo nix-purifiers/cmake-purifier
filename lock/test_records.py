@@ -45,6 +45,38 @@ relative = records.file_artifacts([
 ])
 check("relative redirect", sorted(relative), ["https://example.com/dl/x"])
 
+# A redirect to a file that an HTTP handler claimed, which is no longer in
+# the record: the file is an artifact under the URL the build asked for,
+# with the hash of the handler's entry and its URL as the mirror. A file
+# the handler claimed that no redirect leads to is the handler's alone.
+mirror = "https://mirrors.example.com/gnu/tool-1.0.tar.gz"
+handled = {
+    mirror: {"path": "https/mirrors.example.com/gnu/tool-1.0.tar.gz", "url": mirror, "mirrors": [], "hash": "sha256-T"},
+    "https://example.com/pkg-2.0.tar.gz": {
+        "path": "https/example.com/pkg-2.0.tar.gz", "url": "https://example.com/pkg-2.0.tar.gz", "mirrors": [], "hash": "sha256-P",
+    },
+}
+claimed_target = records.file_artifacts([
+    {"method": "GET", "url": "https://ftpmirror.example.org/gnu/tool-1.0.tar.gz", "status": 302, "location": mirror},
+    {"method": "GET", "url": "https://example.com/via/tool", "status": 301, "location": "/hop/tool"},
+    {"method": "GET", "url": "https://example.com/hop/tool", "status": 302, "location": mirror},
+    {"method": "GET", "url": "https://example.com/gone", "status": 302, "location": "https://elsewhere.example.com/x"},
+], handled)
+check("redirect to a handled file", claimed_target, {
+    "https://ftpmirror.example.org/gnu/tool-1.0.tar.gz": {
+        "path": "https/ftpmirror.example.org/gnu/tool-1.0.tar.gz",
+        "url": "https://ftpmirror.example.org/gnu/tool-1.0.tar.gz",
+        "mirrors": [mirror],
+        "hash": "sha256-T",
+    },
+    "https://example.com/via/tool": {
+        "path": "https/example.com/via/tool",
+        "url": "https://example.com/via/tool",
+        "mirrors": [mirror],
+        "hash": "sha256-T",
+    },
+})
+
 raises("query clash", lambda: records.file_artifacts([
     {"method": "GET", "url": "https://example.com/f?v=1", "status": 200, "hash": "sha256-1"},
     {"method": "GET", "url": "https://example.com/f?v=2", "status": 200, "hash": "sha256-2"},
