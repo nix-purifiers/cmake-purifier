@@ -111,7 +111,7 @@
                   }
                 );
               inherit (self.lib) purifier;
-              inherit ((pkgs.extend self.overlays.default).cmake-purifier) buildCMakeProject;
+              inherit ((pkgs.extend self.overlays.default).cmake-purifier) buildCMakeProject replayHook;
               # The command with pip-purifier's PyPI handler, which locks the
               # pip-configure fixture.
               pypiLockCommand =

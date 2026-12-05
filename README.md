@@ -85,6 +85,58 @@ now, and relocks with the configure arguments of the lockfile.
 `cmake-purifier update <name>...` moves only the named FetchContent
 dependencies or repositories.
 
+## Builds that are not CMake projects
+
+Some builds run CMake from another tool, or download files themselves. A
+pip build of a project whose setup.py runs CMake is one; a setup.py that
+downloads a tarball with Python's urllib is another. `lock` records the
+downloads of such a build when the command follows `--`:
+
+```zsh
+cmake-purifier lock -S <source dir> --lockfile downloads.lock.json -- \
+  pip wheel . --no-build-isolation --no-index
+```
+
+The command runs in a copy of the source directory, behind the same
+recording proxy and version-control wrappers as a CMake lock run. The
+proxy variables and `SSL_CERT_FILE`, `CURL_CA_BUNDLE` and
+`REQUESTS_CA_BUNDLE` reach CMake, curl, git and Python. The lockfile
+holds the command in `command`, and holds no configure arguments, no
+FetchContent dependencies and no outputs. The HTTP handlers apply as in
+a CMake lock run. `update` runs the command again.
+`cmake-purifier replay -- <command>` replays the lockfile after a
+`prefetch`, as in the development loop.
+
+In the Nix sandbox, `replayHook` replays such a lockfile around the
+build of any derivation:
+
+```nix
+stdenv.mkDerivation {
+  # ...
+  nativeBuildInputs = [
+    (pkgs.cmake-purifier.replayHook {
+      lockFile = ./downloads.lock.json;
+    })
+  ];
+}
+```
+
+Before the configure phase, or before the build phase when there is no
+configure phase, the hook starts mitm-cache with the locked files and
+exports the proxy and certificate variables. Shims for the locked
+checkouts go first on `PATH`. After the install phase it stops the proxy
+and restores the variables. Nix fetches the locked files as fixed-output
+derivations, so the derivation needs no prefetch. It also takes
+`fetchers`, as `buildCMakeProject` does. On macOS the derivation sets
+`__darwinAllowLocalNetworking = true`, since the proxy listens on
+loopback.
+
+The hook does not compare the lockfile with the derivation's source.
+After a change to what the build downloads, run `lock` again. A command
+that runs git, hg, svn or cvs by an absolute path, rather than from
+`PATH`, reaches neither the wrappers of the lock run nor the shims of
+the replay.
+
 ## Building the project with Nix
 
 Once the native development workflow is working, you can also build and

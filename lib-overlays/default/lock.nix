@@ -49,6 +49,12 @@
 # target by name with its CMake `type` and the installed `files` of its
 # artifacts. It is null when the lock run did not build.
 #
+# `command`, in a lockfile of `cmake-purifier lock -- <command>...`, is
+# the command whose downloads the lockfile holds, as a list of its
+# arguments. Such a lockfile has empty `cmakeFlags` and `dependencies`,
+# null `outputs`, and the name of the source directory as the name of its
+# `project`. A lockfile of a CMake project has no `command`.
+#
 # `definitionHash` is the hash of the project's build definition
 # (definition-hash.nix), and `contentHash` the SHA-256 of the lockfile
 # itself without its contentHash, as builtins.toJSON writes it. A

@@ -21,6 +21,8 @@ lock() {
 
 lock -S "$root/tests/fixtures/basic"
 lock -S "$root/tests/fixtures/extras"
+# The command fixture is no CMake project: the lock runs its fetch.sh.
+lock -S "$root/tests/fixtures/command" -- bash fetch.sh out
 
 # The pip-configure fixture's configure runs pip against PyPI, whose pages
 # the PyPI handler of pip-purifier locks; its tools have the handler.

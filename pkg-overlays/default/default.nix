@@ -2,9 +2,11 @@
 #
 # The default package overlay. It adds one attribute to the package set,
 # the scope `pkgs.cmake-purifier`, made with lib.makeScope. The scope holds
-# the command `cmake-purifier` (pkgs/cmake-purifier) and the builder
-# `buildCMakeProject` (pkgs/build-cmake-project/default.nix), each a
-# callPackage package of the scope, so a package written for callPackage
+# the command `cmake-purifier` (pkgs/cmake-purifier), the builder
+# `buildCMakeProject` (pkgs/build-cmake-project/default.nix) and
+# `replayHook` (pkgs/replay-hook), the setup hook that replays a lockfile
+# around the build of any derivation, each a callPackage package of the
+# scope, so a package written for callPackage
 # takes the scope by name:
 #
 #   { cmake-purifier }: (cmake-purifier.buildCMakeProject { src = ./.; }).packages.<name>
@@ -29,7 +31,20 @@
 {
   overlay = final: prev: {
     cmake-purifier = final.lib.makeScope final.newScope (self: {
-      mitm-cache = closure-lib.purifier.replayServer { inherit (final) mitm-cache; };
+      # The replay server's certificates for each host carry an Authority
+      # Key Identifier, which the strict X.509 checks of Python 3.13 and
+      # later require. mitm-cache makes them with hudsucker's
+      # RcgenAuthority, which leaves the extension out; rcgen fills it
+      # from the Subject Key Identifier of the CA certificate.
+      mitm-cache =
+        (closure-lib.purifier.replayServer { inherit (final) mitm-cache; }).overrideAttrs
+          (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace "$cargoDepsCopy"/source-registry-0/hudsucker-*/src/certificate_authority/rcgen_authority.rs \
+                --replace-fail 'params.serial_number = ' 'params.use_authority_key_identifier_extension = true;
+                      params.serial_number = '
+            '';
+          });
       httpHandlers = [ ];
       cmake-purifier = self.callPackage ../../pkgs/cmake-purifier {
         purifier = closure-inputs.purifier;
@@ -39,6 +54,9 @@
       buildCMakeProject = self.callPackage ../../pkgs/build-cmake-project/default.nix {
         inherit (closure-lib) purifier;
         composerPurifierSource = closure-inputs.composer-purifier;
+      };
+      replayHook = self.callPackage ../../pkgs/replay-hook {
+        inherit (closure-lib) purifier;
       };
     });
   };

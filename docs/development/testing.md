@@ -28,6 +28,13 @@ the sandbox are CI jobs of the same name.
      checkout of a CVS tag, and `cvs-runs` runs it. nixpkgs' cvs aborts on
      aarch64-linux, so there `cvs` is a check that prints that it skips the
      fixture.
+   - `command-replay` builds a derivation around `tests/fixtures/command`,
+     whose `fetch.sh` downloads one file with Python's urllib and one with
+     `file(DOWNLOAD)` in a `cmake -P` script. The fixture's lockfile is
+     one of `cmake-purifier lock -- bash fetch.sh out`. `replayHook`
+     replays it before the build phase, since the derivation has no
+     configure phase. The check compares each file with the hash in the
+     lockfile, and checks that no proxy is left after the install.
    - `basic-runs`, `extras-runs` and `vcs-runs` run the installed
      programs. `basic-name` checks that the package name and version come
      from the fixture's `project()`, and `basic-outputs` and

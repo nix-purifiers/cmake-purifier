@@ -22,6 +22,9 @@
 # - git.jsonl, hg.jsonl, svn.jsonl and cvs.jsonl, the records of the tool
 #   wrappers, a line per command with its working directory and arguments.
 # - flags.json, the configure arguments.
+# - command.json, the command of `lock -- <command>...`, which runs in
+#   place of the configure, the build and the install. The lockfile holds
+#   it in `command`. Without the file, the lockfile has no `command`.
 # - handlers.json, the HTTP handlers of the lock run (handlers.py).
 # - build/ and prefix/, the build directory and the install.
 #
@@ -108,6 +111,10 @@ with open(os.path.join(work, "observed.json")) as f:
     observed = json.load(f)
 with open(os.path.join(work, "flags.json")) as f:
     flags = json.load(f)
+lock_command = None
+if os.path.exists(os.path.join(work, "command.json")):
+    with open(os.path.join(work, "command.json")) as f:
+        lock_command = json.load(f)
 handler_programs = []
 if os.path.exists(os.path.join(work, "handlers.json")):
     with open(os.path.join(work, "handlers.json")) as f:
@@ -313,6 +320,8 @@ lock = {
     "cvsCheckouts": by_repo_ref(cvs_table),
     "outputs": outputs,
 }
+if lock_command is not None:
+    lock["command"] = lock_command
 lock["contentHash"] = content_hash(lock)
 with open(lockfile + ".tmp", "w") as out:
     json.dump(lock, out, indent=2)

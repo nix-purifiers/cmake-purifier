@@ -21,6 +21,8 @@
   # lib.cmake-purifier.readLock.
   buildCMakeProject,
   readLock,
+  # replayHook of the flake's package overlay.
+  replayHook,
   cmake-purifier,
   # The command with pip-purifier's PyPI handler in its scope.
   pypiLockCommand,
@@ -185,6 +187,19 @@ let
 
   # The command that fixes a broken lockfile, as every error names it.
   relock = "cmake-purifier lock";
+
+  # The command fixture's lockfile, of `cmake-purifier lock -- bash
+  # fetch.sh out`, and the SHA-256 of each locked file by its name.
+  commandLockFile = ./fixtures/command/cmake-purifier.lock.json;
+  commandHashes = lib.listToAttrs (
+    map (artifact: {
+      name = baseNameOf artifact.path;
+      value = builtins.convertHash {
+        inherit (artifact) hash;
+        toHashFormat = "base16";
+      };
+    }) (lib.importJSON commandLockFile).artifacts
+  );
 in
 {
   thrift-dart-products = import ./thrift-dart-products.nix {
@@ -415,6 +430,41 @@ in
     touch $out
   '';
 
+  # The command fixture's downloads, by urllib and by file(DOWNLOAD) in a
+  # `cmake -P` script, replayed by replayHook around a derivation of its
+  # own, which has no configure phase, so that the hook starts before the
+  # build phase. Each file has the bytes the lockfile locked, and the hook
+  # leaves no proxy after the install.
+  command-replay = pkgs.stdenv.mkDerivation {
+    name = "command-replay";
+    src = ./fixtures/command;
+    nativeBuildInputs = [
+      (replayHook { lockFile = commandLockFile; })
+      pkgs.python3
+      pkgs.cmake
+    ];
+    __darwinAllowLocalNetworking = true;
+    dontConfigure = true;
+    buildPhase = ''
+      runHook preBuild
+      bash fetch.sh "$out"
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      runHook postInstall
+    '';
+    postFixup = ''
+      ${lib.concatStrings (
+        lib.mapAttrsToList (name: hash: ''
+          [ "$(sha256sum < "$out/${name}" | cut -d' ' -f1)" = ${hash} ] ||
+            { echo "command-replay: ${name} differs from the lockfile" >&2; exit 1; }
+        '') commandHashes
+      )}
+      [ -z "''${https_proxy:-}" ] || { echo "command-replay: the proxy is still set after the install" >&2; exit 1; }
+    '';
+  };
+
   # The pip-configure fixture, built from its lockfile: the configure's pip
   # install finds the page and the wheel that the lock run's PyPI handler
   # locked, and installs demo, whose VALUE the configure writes out.
@@ -458,6 +508,7 @@ in
         extras = ./fixtures/extras;
         vcs = ./fixtures/vcs;
         cvs = ./fixtures/cvs;
+        command = ./fixtures/command;
       };
     in
     pkgs.runCommand "definition-hash" { } (

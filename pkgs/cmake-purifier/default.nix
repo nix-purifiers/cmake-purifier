@@ -3,6 +3,7 @@
 # The `cmake-purifier` command.
 #
 #   cmake-purifier lock [--no-build] [--no-install] [--target <target>]... [--pre-configure <command>] [-S <source dir>] [--lockfile <path>] [<cmake configure arguments>...]
+#   cmake-purifier lock [-S <source dir>] [--lockfile <path>] -- <command>...
 #   cmake-purifier update [-S <source dir>] [--lockfile <path>] [<dependency or repository>...]
 #   cmake-purifier prefetch [-S <source dir>] [--lockfile <path>]
 #   cmake-purifier replay [-S <source dir>] [--lockfile <path>] -- <command>...
@@ -49,10 +50,21 @@
 # Cargo.lock of a cargo build. A project sets the handlers with
 # `cmake-purifier.overrideScope (_: _: { httpHandlers = [ ... ]; })`.
 #
+# `lock -- <command>...` locks the downloads of any command in place of
+# a CMake project's configure, build and install, such as a pip build of
+# a project whose setup.py runs CMake or downloads with urllib. It copies
+# the source directory into the scratch directory and runs the command
+# there, with the same recorders on PATH and in the environment, and
+# with CMAKE_PURIFIER_SOURCE_DIR naming the copy and
+# CMAKE_PURIFIER_BUILD_DIR an empty build directory. The lockfile holds
+# the command in `command`, no configure arguments, no FetchContent
+# dependencies, and no outputs. The scope's `replayHook` replays such a
+# lockfile around the build of any derivation.
+#
 # `lock` keeps what the lockfile already resolved: a checkout whose ref
 # moves, such as a git branch, an svn checkout at HEAD or a CVS checkout
 # without a tag, stays at its locked revision (lock/pin.py). `update`
-# relocks with the configure arguments of the lockfile and moves those
+# relocks with the configure arguments, or the command, of the lockfile and moves those
 # checkouts to where their refs point now: every one, or those of the
 # named FetchContent dependencies and repositories.
 #
@@ -164,6 +176,7 @@ else
       usage() {
         cat >&2 <<'EOF'
       usage: cmake-purifier lock [--no-build] [--no-install] [--target <target>]... [--pre-configure <command>] [-S <source dir>] [--lockfile <path>] [<cmake configure arguments>...]
+             cmake-purifier lock [-S <source dir>] [--lockfile <path>] -- <command>...
              cmake-purifier update [-S <source dir>] [--lockfile <path>] [<dependency or repository>...]
              cmake-purifier prefetch [-S <source dir>] [--lockfile <path>]
              cmake-purifier replay [-S <source dir>] [--lockfile <path>] -- <command>...
@@ -184,7 +197,7 @@ else
       # -S, --lockfile, --repo, --no-build, --no-install, --target and
       # --pre-configure are read here, each option with a value in the
       # separate and the attached form. For lock, every other argument goes to cmake,
-      # and for replay, everything after `--` is the command.
+      # and for lock and replay, everything after `--` is the command.
       source=.
       lockfile=
       repo=
@@ -195,6 +208,7 @@ else
       updateNames=()
       updateAll=
       args=()
+      lockCommand=()
       while [ $# -gt 0 ]; do
         case "$1" in
           -S) [ $# -ge 2 ] || usage; source=$2; shift 2 ;;
@@ -208,7 +222,15 @@ else
           --target=*) targets+=("''${1#--target=}"); shift ;;
           --pre-configure) [ $# -ge 2 ] || usage; preConfigure=$2; shift 2 ;;
           --pre-configure=*) preConfigure=''${1#--pre-configure=}; shift ;;
-          --) [ "$command" = replay ] || usage; shift; args+=("$@"); break ;;
+          --)
+            shift
+            case "$command" in
+              replay) args+=("$@") ;;
+              lock) [ $# -gt 0 ] || usage; lockCommand=("$@") ;;
+              *) usage ;;
+            esac
+            break
+            ;;
           *) args+=("$1"); shift ;;
         esac
       done
@@ -237,13 +259,19 @@ else
         # no downloads, and go around the proxy. Every other host goes
         # through it, whatever the user's NO_PROXY names.
         export no_proxy="localhost,127.0.0.1,::1" NO_PROXY="localhost,127.0.0.1,::1"
-        export SSL_CERT_FILE="$2" NIX_SSL_CERT_FILE="$2" CURL_CA_BUNDLE="$2"
+        export SSL_CERT_FILE="$2" NIX_SSL_CERT_FILE="$2" CURL_CA_BUNDLE="$2" REQUESTS_CA_BUNDLE="$2"
       }
 
       lock() {
-        [ -f "$source/CMakeLists.txt" ] || die "$source has no CMakeLists.txt"
-        command -v cmake >/dev/null 2>&1 ||
-          die "cmake is not on PATH; activate your existing CMake installation before locking"
+        if [ ''${#lockCommand[@]} -gt 0 ]; then
+          [ ''${#args[@]} -eq 0 ] && [ ''${#targets[@]} -eq 0 ] && [ -z "$noBuild$noInstall$preConfigure" ] ||
+            die "lock with a command after -- takes no CMake arguments, --no-build, --no-install, --target or --pre-configure"
+          [ -d "$source" ] || die "$source is not a directory"
+        else
+          [ -f "$source/CMakeLists.txt" ] || die "$source has no CMakeLists.txt"
+          command -v cmake >/dev/null 2>&1 ||
+            die "cmake is not on PATH; activate your existing CMake installation before locking"
+        fi
         started=$SECONDS
         # The hash of the build definition as the sandbox build sees it,
         # before the configure: a project may write CMake files into its
@@ -285,7 +313,7 @@ else
           shift 2
           {
             echo "#!${runtimeShell}"
-            for var in http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy NO_PROXY no_proxy SSL_CERT_FILE NIX_SSL_CERT_FILE CURL_CA_BUNDLE; do
+            for var in http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy NO_PROXY no_proxy SSL_CERT_FILE NIX_SSL_CERT_FILE CURL_CA_BUNDLE REQUESTS_CA_BUNDLE; do
               if [ -n "''${!var+set}" ]; then
                 printf 'export %s=%q\n' "$var" "''${!var}"
               else
@@ -332,6 +360,31 @@ else
           -s "$lockdir/record.py" &
         recorder=$!
         await_port "$port"
+
+        if [ ''${#lockCommand[@]} -gt 0 ]; then
+          echo "cmake-purifier: running the command in a copy of $source to record its downloads" >&2
+          cp -R "$source" "$work/src"
+          chmod -R u+w "$work/src"
+          mkdir -p "$work/build"
+          (
+            proxy_env "$port" "$work/mitmproxy/mitmproxy-ca-cert.pem"
+            cd "$work/src"
+            CMAKE_PURIFIER_SOURCE_DIR="$work/src" CMAKE_PURIFIER_BUILD_DIR="$work/build" \
+              PATH="$work:$PATH" "''${lockCommand[@]}" >&2
+          )
+          kill "$recorder"
+          wait "$recorder" 2>/dev/null || true
+          recorder=
+          jq -n --arg name "$(basename "$source")" '{project: {name: $name, version: ""}, dependencies: []}' > "$work/observed.json"
+          jq -n '$ARGS.positional' --args -- "''${lockCommand[@]}" > "$work/command.json"
+          echo '[]' > "$work/flags.json"
+          jq -n '$ARGS.positional' --args -- ${lib.escapeShellArgs (map lib.getExe httpHandlers)} > "$work/handlers.json"
+          "$python" -I "$lockdir/assemble.py" "$work" "$lockVersion" "$lockfile" "$nixpkgs" \
+            "$nixlib" "$purifierlib" "$realGit" "$realHg" "$realSvn" "$prefetchGit" \
+            "$definition" "$work/pins.json" "$work/src"
+          echo "cmake-purifier: locked in $((SECONDS - started)) seconds" >&2
+          return
+        fi
 
         echo "cmake-purifier: configuring $source to record its downloads" >&2
         # The File API's code model names the targets and where they install.
@@ -415,15 +468,30 @@ else
           die "$lockfile is older than the project: a CMakeLists.txt or *.cmake file changed since it was written. Run cmake-purifier lock to lock the project again."
       }
 
+      # Whether the lockfile is one of `lock -- <command>...`.
+      command_lockfile() {
+        jq -e 'has("command")' "$lockfile" > /dev/null
+      }
+
       prefetch() {
-        [ -f "$source/CMakeLists.txt" ] || die "$source has no CMakeLists.txt"
         check_lockfile
+        command_lockfile || [ -f "$source/CMakeLists.txt" ] || die "$source has no CMakeLists.txt"
         mkdir -p "$state"
         # Git ignores everything in the directory, this file included.
         echo '*' > "$state/.gitignore"
         tree=$(nix-build --expr \
           "{ lockFile }: let pkgs = import $nixpkgs { }; in (pkgs.callPackage $nixlib/sources.nix { inherit lockFile; purifier = import $purifierlib { inherit (pkgs) lib; }; }).tree" \
           --arg lockFile "$lockfile" --out-link "$state/sources-root")
+        if command_lockfile; then
+          # The shims of the locked checkouts, which `replay` puts first on
+          # PATH. A lockfile without git checkouts leaves the user's git.
+          bash "$nixlib/write-cache.sh" "$tree" "$state/sources" "$state/shims/cache.cmake" \
+            "$lockedProvider" "$nixlib" "$realGit" "$realHg" "$realSvn" "$realCvs"
+          jq -e '.gitCheckouts != []' "$lockfile" > /dev/null || rm "$state/shims/git"
+          echo "cmake-purifier: prefetched the downloads of $lockfile into $state" >&2
+          echo "cmake-purifier: run the command with: cmake-purifier replay -- $(jq -r '.command | map(@sh) | join(" ")' "$lockfile")" >&2
+          return
+        fi
         cache=$state/initial-cache.txt
         bash "$nixlib/write-cache.sh" "$tree" "$state/sources" "$cache" \
           "$lockedProvider" "$nixlib" "$realGit" "$realHg" "$realSvn" "$realCvs"
@@ -467,7 +535,10 @@ else
         mkdir -p "$ca"
         [ -f "$ca/ca.cer" ] || {
           openssl genrsa -out "$ca/ca.key" 2048 2>/dev/null
-          openssl req -x509 -new -nodes -key "$ca/ca.key" -sha256 -days 3650 -out "$ca/ca.cer" -subj "/CN=cmake-purifier" 2>/dev/null
+          # The strict X.509 checks of Python 3.13 and later require a
+          # CA certificate with key usages.
+          openssl req -x509 -new -nodes -key "$ca/ca.key" -sha256 -days 3650 -out "$ca/ca.cer" -subj "/CN=cmake-purifier" \
+            -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
         }
         port=$(ephemeral-port-reserve 127.0.0.1)
         mitm-cache -l "127.0.0.1:$port" -k "$ca/ca.key" -c "$ca/ca.cer" replay "$tree/http" >/dev/null 2>&1 &
@@ -475,7 +546,12 @@ else
         trap 'kill "$replayer" 2>/dev/null || true' EXIT
         await_port "$port"
         status=0
-        ( proxy_env "$port" "$ca/ca.cer"; "''${args[@]}" ) || status=$?
+        shims=
+        if command_lockfile; then
+          [ -d "$state/shims" ] || die "$source has no prefetched shims; run cmake-purifier prefetch again"
+          shims=$state/shims:
+        fi
+        ( proxy_env "$port" "$ca/ca.cer"; PATH="$shims$PATH" "''${args[@]}" ) || status=$?
         exit "$status"
       }
 
@@ -512,7 +588,12 @@ else
              ((.svnCheckouts // [])[].repo), ((.cvsCheckouts // [])[].repo)] | index($name)' "$lockfile" > /dev/null ||
             die "$lockfile has no dependency or repository named $name"
         done
-        mapfile -t args < <(jq -r '.cmakeFlags[]' "$lockfile")
+        if jq -e 'has("command")' "$lockfile" > /dev/null; then
+          mapfile -t lockCommand < <(jq -r '.command[]' "$lockfile")
+          args=()
+        else
+          mapfile -t args < <(jq -r '.cmakeFlags[]' "$lockfile")
+        fi
         lock
       }
 

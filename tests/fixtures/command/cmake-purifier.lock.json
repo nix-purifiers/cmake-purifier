@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "project": {
+    "name": "command",
+    "version": ""
+  },
+  "definitionHash": "85c5870b4741daa39602056781840620e05ce5610469bcc78e77ccf60cf4c3da",
+  "cmakeFlags": [],
+  "artifacts": [
+    {
+      "path": "https/raw.githubusercontent.com/fmtlib/fmt/11.1.4/LICENSE",
+      "url": "https://raw.githubusercontent.com/fmtlib/fmt/11.1.4/LICENSE",
+      "mirrors": [],
+      "hash": "sha256-B1gPKjs1cJznA9Uj9EeyQvbf7HWCqMDfECx/ooSTdfg="
+    },
+    {
+      "path": "https/raw.githubusercontent.com/madler/zlib/v1.3.1/README",
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/README",
+      "mirrors": [],
+      "hash": "sha256-0Qbc2yoLMIfLOiOAufAKC7rcfrg1zYBAj5Si141pcn0="
+    }
+  ],
+  "dependencies": [],
+  "gitCheckouts": [],
+  "hgCheckouts": [],
+  "svnCheckouts": [],
+  "cvsCheckouts": [],
+  "outputs": null,
+  "command": [
+    "bash",
+    "fetch.sh",
+    "out"
+  ],
+  "contentHash": "sha256:358ebf4977bb83147d15517e16bee0f68050dd6c1b2c99aa8265e2a18a5275f3"
+}

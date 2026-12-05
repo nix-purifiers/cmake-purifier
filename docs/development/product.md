@@ -96,6 +96,15 @@ and the source directory in `CMAKE_PURIFIER_SOURCE_DIR`, for a build
 directory that must hold files before the configure, such as parts
 built earlier; the sandbox build does the same in its `preConfigure`.
 
+`lock -- <command>...` runs a command in place of the configure, the
+build and the install, for a build that is not a CMake project. The
+command runs in a copy of the source directory, with the recording
+proxy, the certificate variables and the version-control wrappers first
+on `PATH`. The dependency provider takes no part, so the lockfile has
+no FetchContent dependencies; a FetchContent download inside the command
+is an HTTP file or a checkout like any other. The lockfile records the
+command in `command`, which `update` runs again.
+
 ## A build from the lockfile
 
 The sandbox build and the development loop after `cmake-purifier prefetch`
@@ -113,6 +122,16 @@ give every download its locked copy:
 - Every other download goes to mitm-cache, as the HTTP and HTTPS proxy,
   which replays the locked files. In the sandbox its setup hook starts
   it, and `cmake-purifier replay` starts it around a command.
+
+`replayHook` (`pkgs/replay-hook/`) replays a lockfile around the build of
+a derivation that is not `buildCMakeProject`, usually the lockfile of
+`lock -- <command>...`. It starts mitm-cache before the configure or the
+build phase and puts the shims first on `PATH`. It stops mitm-cache after
+the install phase. mitm-cache makes a certificate for each host with
+hudsucker's `RcgenAuthority`. The scope's `mitm-cache` patches it to add
+the Authority Key Identifier, and the replay generates a CA certificate
+with key usages. The strict X.509 checks of Python 3.13 and later
+require both.
 
 The provider checks every `FetchContent_MakeAvailable()` call, and the
 shims check every checkout. Both kinds of build set
@@ -141,6 +160,8 @@ runs the lock.
   `purifier`, a flake input, whose `fetchEntry` and `tree` take the
   download entries of the lockfile.
 - `pkgs/cmake-purifier/`: the command.
+- `pkgs/replay-hook/`: `replayHook`, the setup hook that replays a
+  lockfile around any derivation.
 - `configs/`, `lib-overlays/`, `pkg-overlays/`: the caisson flake layout.
 - `tests/`: the checks, the fixtures and the scripts around them.
 
