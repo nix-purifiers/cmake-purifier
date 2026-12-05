@@ -31,25 +31,28 @@
 {
   overlay = final: prev: {
     cmake-purifier = final.lib.makeScope final.newScope (self: {
-      # The replay server's certificates for each host carry an Authority
-      # Key Identifier, which the strict X.509 checks of Python 3.13 and
-      # later require. mitm-cache makes them with hudsucker's
-      # RcgenAuthority, which leaves the extension out; rcgen fills it
-      # from the Subject Key Identifier of the CA certificate.
-      mitm-cache =
-        (closure-lib.purifier.replayServer { inherit (final) mitm-cache; }).overrideAttrs
-          (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace "$cargoDepsCopy"/source-registry-0/hudsucker-*/src/certificate_authority/rcgen_authority.rs \
-                --replace-fail 'params.serial_number = ' 'params.use_authority_key_identifier_extension = true;
-                      params.serial_number = '
-            '';
-          });
+      # The replay server of buildCMakeProject, whose clients are CMake's
+      # curl and the tools a CMake build runs.
+      mitm-cache = closure-lib.purifier.replayServer { inherit (final) mitm-cache; };
+      # The replay server of the command lock and replay, whose clients
+      # include Python's urllib. Its certificates for each host carry an
+      # Authority Key Identifier, which the strict X.509 checks of Python
+      # 3.13 and later require. mitm-cache makes them with hudsucker's
+      # RcgenAuthority, which leaves the extension out; rcgen fills it from
+      # the Subject Key Identifier of the CA certificate.
+      mitm-cache-with-authority-key-id = self.mitm-cache.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace "$cargoDepsCopy"/source-registry-0/hudsucker-*/src/certificate_authority/rcgen_authority.rs \
+            --replace-fail 'params.serial_number = ' 'params.use_authority_key_identifier_extension = true;
+                  params.serial_number = '
+        '';
+      });
       httpHandlers = [ ];
       cmake-purifier = self.callPackage ../../pkgs/cmake-purifier {
         purifier = closure-inputs.purifier;
         # Keep local CMake on PATH unless the scope explicitly selects an SDK.
         cmake = self.cmake or null;
+        mitm-cache = self.mitm-cache-with-authority-key-id;
       };
       buildCMakeProject = self.callPackage ../../pkgs/build-cmake-project/default.nix {
         inherit (closure-lib) purifier;
@@ -57,6 +60,7 @@
       };
       replayHook = self.callPackage ../../pkgs/replay-hook {
         inherit (closure-lib) purifier;
+        mitm-cache = self.mitm-cache-with-authority-key-id;
       };
     });
   };
