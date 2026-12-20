@@ -119,6 +119,7 @@
   thriftGoProjector ? null,
   thriftPythonPackage ? null,
   thriftErlangPackage ? null,
+  thriftLuaPackage ? null,
   thriftRubyPackage ? null,
   thriftDartPackage ? null,
   thriftOCamlPackage ? null,
@@ -208,6 +209,10 @@ else
     thriftPython = callPackage ../thrift-python-products { inherit purifier; } {
       resources = resourceViews.resources;
       inherit thriftPythonPackage;
+    };
+    thriftLua = callPackage ../thrift-lua-products { inherit purifier; } {
+      resources = resourceViews.resources;
+      inherit thriftLuaPackage;
     };
     thriftErlang = callPackage ../thrift-erlang-products { inherit purifier; } {
       resources = resourceViews.resources;
@@ -344,6 +349,7 @@ else
       // lib.optionalAttrs (thriftOCamlPackage != null) thriftOCaml.projections
       // lib.optionalAttrs (thriftErlangPackage != null) thriftErlang.projections
       // lib.optionalAttrs (thriftPhpPackage != null) thriftPhp.projections
+      // lib.optionalAttrs (thriftLuaPackage != null) thriftLua.projections
       // lib.optionalAttrs (flatbuffersPythonPackage != null) flatbuffersPython.projections
       // schemaJvm
       // lib.optionalAttrs (flatbuffersTypeScriptPackage != null) {
@@ -399,6 +405,7 @@ else
         "thriftGoProjector"
         "thriftPythonPackage"
         "thriftErlangPackage"
+        "thriftLuaPackage"
         "thriftRubyPackage"
         "thriftDartPackage"
         "thriftOCamlPackage"
@@ -516,6 +523,10 @@ else
     || (resourceRoots != { } && pname != "thrift-python-bindings")
     || throw "cmake-purifier: thriftPythonPackage requires resourceRoots and a project name other than thrift-python-bindings";
   assert
+    thriftLuaPackage == null
+    || (resourceRoots != { } && pname != "thrift-lua-bindings")
+    || throw "cmake-purifier: thriftLuaPackage requires captured resources and a distinct project name";
+  assert
     thriftErlangPackage == null
     || (resourceRoots != { } && pname != "thrift-erlang-bindings")
     || throw "cmake-purifier: thriftErlangPackage requires captured resources and a distinct project name";
@@ -586,6 +597,7 @@ else
     // lib.optionalAttrs (thriftOCamlPackage != null) { thrift-ocaml-bindings = thriftOCaml; }
     // lib.optionalAttrs (thriftErlangPackage != null) { thrift-erlang-bindings = thriftErlang; }
     // lib.optionalAttrs (thriftPhpPackage != null) { thrift-php-bindings = thriftPhp; }
+    // lib.optionalAttrs (thriftLuaPackage != null) { thrift-lua-bindings = thriftLua; }
     // lib.optionalAttrs (flatbuffersPythonPackage != null) {
       flatbuffers-python-bindings = flatbuffersPython;
     }
