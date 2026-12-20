@@ -784,3 +784,28 @@ roots. Generated method and wire bytes remain unchanged. The generated package
 is installed against the SDK's artifact repository using the released Composer
 purifier's native root capture; generated catalogs and SDK metadata are read
 inside builders.
+
+Native Thrift Perl libraries can be selected with
+`thriftPerlPackage = { name = "Example::Types"; version = "1.0.0"; };`
+and captured Thrift resource roots and entrypoints. The result is
+`packages.thrift-perl-bindings`, installed by native ExtUtils::MakeMaker.
+Its `runtime` is the original matching SDK library, `source` retains the
+unchanged generated modules and native build metadata, and `perl` is the
+selected interpreter environment. Set `thriftPerlRuntime` to supply another
+Perl environment with the SDK's native runtime requirements. The default
+uses the package scope's Perl with Bit::Vector and Class::Accessor; native
+metadata checks the installed requirements and compiler/runtime versions.
+
+Load the generated library and SDK with their `lib/perl5` directories on
+`PERL5LIB`. Each active IDL program is generated independently, and conflicting
+module paths fail before installation. Declare distinct native Perl namespaces
+for programs that would otherwise both emit `Types.pm` or `Constants.pm`.
+Generated module bytes are preserved through native installation.
+The product's `.projections.perl` retains the original installed producer and
+its matching SDK producer, source bytes, native metadata and selected Perl.
+Pass the product as a dependency to Carton for capture and offline replay;
+`projections.perl` on the CMake result exposes the same composed library view.
+Its `bin/perl` loader includes the observed SDK and generated modules.
+For Carton capture, select the same original `applicationPerl` through
+`thriftPerlRuntime` and the Carton scope's `perl` override. Replay checks the
+SDK identity as well as the producer identities.
