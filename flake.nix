@@ -9,7 +9,7 @@
     # their fetches.
     purifier.url = "github:nix-purifiers/purifier/v0.1.71";
     composer-purifier = {
-      url = "github:nix-purifiers/composer-purifier/2e9109dddff147f6aa9480ed39a306d13a65180d";
+      url = "github:nix-purifiers/composer-purifier/98dec6e55473c351c33abee27cc5b4bbff89d932";
       flake = false;
     };
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

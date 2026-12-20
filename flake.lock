@@ -73,17 +73,17 @@
     "composer-purifier": {
       "flake": false,
       "locked": {
-        "lastModified": 1794581107,
-        "narHash": "sha256-8pBlR4tDz8ki9ZRNVLsQoZiMGik6dI8scG1PiNnntjo=",
+        "lastModified": 1795952386,
+        "narHash": "sha256-w5K7F6R+w8z462qp+LWP0DhjuA0gZgsptZKxzXFgJYA=",
         "owner": "nix-purifiers",
         "repo": "composer-purifier",
-        "rev": "2e9109dddff147f6aa9480ed39a306d13a65180d",
+        "rev": "98dec6e55473c351c33abee27cc5b4bbff89d932",
         "type": "github"
       },
       "original": {
         "owner": "nix-purifiers",
         "repo": "composer-purifier",
-        "rev": "2e9109dddff147f6aa9480ed39a306d13a65180d",
+        "rev": "98dec6e55473c351c33abee27cc5b4bbff89d932",
         "type": "github"
       }
     },
